@@ -1,266 +1,58 @@
 <script>
-    import { toRaw } from 'vue'
-    import { mapState, mapActions } from 'pinia'
-
-    import { mapWritableState, mapStores } from 'pinia'
-    import { useHeynoteStore } from "../stores/heynote-store"
-    import { useErrorStore } from "../stores/error-store"
+    import { mapStores } from 'pinia'
     import { useSettingsStore } from "../stores/settings-store"
-    import { useEditorCacheStore } from '../stores/editor-cache'
 
-    import { OPEN_SETTINGS_EVENT, MOVE_BLOCK_EVENT, CHANGE_BUFFER_EVENT } from '@/src/common/constants'
-    import { setImageFile } from "@/src/editor/image/image-parsing.js"
+    import { mainProcessEventsMixin } from '../mixins/mainProcessEvents'
+    import { dialogsMixin } from '../mixins/dialogs'
 
     import StatusBar from './StatusBar.vue'
     import Editor from './Editor.vue'
-    import LanguageSelector from './LanguageSelector.vue'
-    import BufferSelector from './BufferSelector.vue'
-    import Settings from './settings/Settings.vue'
-    import ErrorMessages from './ErrorMessages.vue'
-    import NewBuffer from './NewBuffer.vue'
-    import EditBuffer from './EditBuffer.vue'
     import TabBar from './tabs/TabBar.vue'
-    import DrawImageModal from './draw/DrawImageModal.vue'
     import LeftPanel from './LeftPanel.vue'
+    import DialogOverlay from './DialogOverlay.vue'
 
     export default {
+        mixins: [mainProcessEventsMixin, dialogsMixin],
+
         components: {
             Editor,
             StatusBar,
-            LanguageSelector,
-            Settings,
-            BufferSelector,
-            ErrorMessages,
-            NewBuffer,
-            EditBuffer,
             TabBar,
-            DrawImageModal,
             LeftPanel,
+            DialogOverlay,
         },
 
         data() {
             return {
-                development: window.location.href.indexOf("dev=1") !== -1,       
-                showSettings: false,
+                development: window.location.href.indexOf("dev=1") !== -1,
             }
+        },
+
+        computed: {
+            ...mapStores(useSettingsStore),
         },
 
         mounted() {
             this.settingsStore.setUp()
-
-            window.heynote.mainProcess.on(OPEN_SETTINGS_EVENT, () => {
-                this.showSettings = true
-            })
-
-            window.heynote.mainProcess.on(MOVE_BLOCK_EVENT, (path) => {
-                this.openMoveToBufferSelector()
-            })
-
-            window.heynote.mainProcess.on(CHANGE_BUFFER_EVENT, () => {
-                this.openBufferSelector()
-            })
-
-            window.heynote.mainProcess.on('tab:close', (event, tabPath) => {     
-                this.heynoteStore.closeTab(tabPath)
-            })
-
-            window.heynote.mainProcess.on('tab:openNew', (event, directory) => { 
-                if (directory !== undefined) {
-                    this.openCreateBuffer("new", "", directory)
-                } else {
-                    this.openBufferSelector()
-                }
-            })
-
-            window.heynote.mainProcess.on('tab:createNew', () => {
-                this.openCreateBuffer()
-            })
-
-            window.heynote.mainProcess.on('tab:editBuffer', (event, tabPath) => {
-                this.heynoteStore.editBufferMetadata(tabPath)
-            })
-
-            window.heynote.mainProcess.on('tab:deleteBuffer', (event, tabPath) => {
-                if (confirm(`Are you sure you want to delete the buffer "${this.heynoteStore.getBufferTitle(tabPath)}"?`)) {
-                    this.deleteBuffer(tabPath)
-                }
-                this.focusEditor()
-            })
-
-            window.heynote.mainProcess.on('bufferTree:deleteDirectory', async (event, directoryPath) => {
-                try {
-                    await this.deleteDirectory(directoryPath)
-                } catch (error) {
-                    console.error("Failed to delete directory:", directoryPath, error)
-                }
-                this.focusEditor()
-            })
-
+            this.setUpMainProcessEvents()
         },
 
         beforeUnmount() {
             this.settingsStore.tearDown()
         },
-
-        watch: {
-            showLanguageSelector(value) { this.dialogWatcher(value) },
-            showBufferSelector(value) { this.dialogWatcher(value) },
-            showCreateBuffer(value) { this.dialogWatcher(value) },
-            showEditBuffer(value) { this.dialogWatcher(value) },
-            showMoveToBufferSelector(value) { this.dialogWatcher(value) },       
-            showCommandPalette(value) { this.dialogWatcher(value) },
-            showDrawImageModal(value) { this.dialogWatcher(value) },
-
-            currentBufferPath() {
-                this.focusEditor()
-            },
-
-            currentBufferName() {
-                window.heynote.setWindowTitle(this.currentBufferName)
-            },
-        },
-
-        computed: {
-            ...mapStores(useSettingsStore, useEditorCacheStore, useHeynoteStore),
-            ...mapState(useHeynoteStore, [
-                "currentBufferPath",
-                "currentBufferName",
-                "showLanguageSelector",
-                "showBufferSelector",
-                "showCreateBuffer",
-                "showEditBuffer",
-                "showMoveToBufferSelector",
-                "showCommandPalette",
-                "showDrawImageModal",
-                "drawImageUrl",
-                "drawImageId",
-                "showLeftPanel",
-                "isFullscreen",
-            ]),
-            ...mapState(useSettingsStore, [
-                "settings",
-            ]),
-
-            dialogVisible() {
-                return this.showLanguageSelector || this.showBufferSelector || this.showCreateBuffer || this.showEditBuffer || this.showMoveToBufferSelector || this.showCommandPalette || this.showDrawImageModal || this.showSettings
-            },
-
-            editorInert() {
-                return this.dialogVisible
-            },
-
-            showTabBar() {
-                if (this.isFullscreen) {
-                    return this.settings.showTabs && this.settings.showTabsInFullscreen
-                } else {
-                    return true
-                }
-            },
-        },
-
-        methods: {
-            ...mapActions(useHeynoteStore, [
-                "openMoveToBufferSelector",
-                "openLanguageSelector",
-                "openBufferSelector",
-                "openCreateBuffer",
-                "closeDialog",
-                "closeBufferSelector",
-                "openBuffer",
-                "closeMoveToBufferSelector",
-                "closeDrawImageModal",
-                "deleteBuffer",
-                "deleteDirectory",
-                "focusEditor",
-            ]),
-
-            dialogWatcher(value) {
-                if (!value) {
-                    this.focusEditor()
-                }
-            },
-
-            focusEditor() {
-                this.$nextTick(() => {
-                    this.$refs.editor?.focus()
-                })
-            },
-
-            openSettings() {
-                this.showSettings = true
-            },
-            closeSettings() {
-                this.showSettings = false
-                this.focusEditor()
-            },
-
-            onSelectLanguage(language) {
-                this.closeDialog()
-                this.$refs.editor.setLanguage(language)
-            },
-
-            formatCurrentBlock() {
-                this.$refs.editor.formatCurrentBlock()
-            },
-
-            toggleSpellcheck() {
-                this.heynoteStore.executeCommand("toggleSpellcheck")
-            },
-
-            toggleAlwaysOnTop() {
-                this.heynoteStore.executeCommand("toggleAlwaysOnTop")
-            },
-
-            toggleLeftPanel() {
-                this.heynoteStore.executeCommand("toggleLeftPanel")
-                this.focusEditor()
-            },
-
-            onMoveCurrentBlockToOtherEditor(path) {
-                this.editorCacheStore.moveCurrentBlockToOtherEditor(path)        
-                this.closeMoveToBufferSelector()
-            },
-
-            async onSaveDrawImage(imageId, imageDataUrl) {
-                try {
-                    const editor = toRaw(this.heynoteStore.currentEditor)        
-                    if (!editor?.view) {
-                        console.error("No active editor available to update image")
-                        return
-                    }
-                    const response = await fetch(imageDataUrl)
-                    const blob = await response.blob()
-                    const filename = await window.heynote.buffer.saveImage({     
-                        data: new Uint8Array(await blob.arrayBuffer()),
-                        mime: blob.type,
-                    })
-                    if (!filename) {
-                        console.error("Failed to save image data")
-                        return
-                    }
-                    const imageUrl = "heynote-file://image/" + encodeURIComponent(filename)
-                    setImageFile(editor.view, imageId, imageUrl)
-                } catch (error) {
-                    console.error("Failed to save drawn image", error)
-                } finally {
-                    this.closeDrawImageModal()
-                }
-            },
-        },
     }
-
 </script>
 
 <template>
-    <div
-        class="container"
+    <div 
+        class="container" 
         :class="{'tab-bar-visible':showTabBar, 'left-panel-visible': showLeftPanel}"
-    >
+    >   
         <div class="main-container">
             <LeftPanel v-if="showLeftPanel" />
             <div class="editor-container">
                 <TabBar v-if="showTabBar" />
-                <Editor
+                <Editor 
                     v-if="currentBufferPath"
                     :theme="settingsStore.theme"
                     :development="development"
@@ -271,7 +63,7 @@
                 />
             </div>
         </div>
-        <StatusBar
+        <StatusBar 
             :autoUpdate="settings.autoUpdate"
             :allowBetaVersions="settings.allowBetaVersions"
             @openBufferSelector="openBufferSelector"
@@ -282,58 +74,13 @@
             @toggleAlwaysOnTop="toggleAlwaysOnTop"
             @toggleLeftPanel="toggleLeftPanel"
             @click="() => {$refs.editor.focus()}"
-            class="status"
+            class="status" 
         />
-        <div class="overlay">
-            <div
-                v-if="showLanguageSelector || showBufferSelector || showCommandPalette || showMoveToBufferSelector"
-                class="popup"
-            >
-                <LanguageSelector
-                    v-if="showLanguageSelector"
-                    @selectLanguage="onSelectLanguage"
-                    @close="closeDialog"
-                />
-                <BufferSelector
-                    v-if="showBufferSelector || showCommandPalette"
-                    :initialFilter="showCommandPalette ? '>' : ''"
-                    :commandsEnabled="true"
-                    @openBuffer="openBuffer"
-                    @openCreateBuffer="(nameSuggestion) => openCreateBuffer('new', nameSuggestion)"
-                    @close="closeBufferSelector"
-                />
-                <BufferSelector
-                    v-if="showMoveToBufferSelector"
-                    headline="Move block to..."
-                    :commandsEnabled="false"
-                    @openBuffer="onMoveCurrentBlockToOtherEditor"
-                    @openCreateBuffer="(nameSuggestion) => openCreateBuffer('currentBlock', nameSuggestion)"
-                    @close="closeMoveToBufferSelector"
-                />
-            </div>
-            <NewBuffer
-                v-if="showCreateBuffer"
-                @close="closeDialog"
-            />
-            <EditBuffer
-                v-if="showEditBuffer"
-                @close="closeDialog"
-            />
-            <Settings
-                v-if="showSettings"
-                :initialSettings="settingsStore.settings"
-                :themeSetting="settingsStore.themeSetting"
-                @closeSettings="closeSettings"
-            />
-            <DrawImageModal
-                v-if="showDrawImageModal"
-                :imageUrl="drawImageUrl"
-                :imageId="drawImageId"
-                @close="closeDrawImageModal"
-                @save="onSaveDrawImage"
-            />
-            <ErrorMessages />
-        </div>
+        <DialogOverlay 
+            :showSettings="showSettings"
+            @closeSettings="closeSettings"
+            @selectLanguage="onSelectLanguage"
+        />
     </div>
 </template>
 
@@ -352,13 +99,6 @@
                 flex-grow: 1
                 .editor
                     height: 100%
-        .overlay
-            .popup
-                position: absolute
-                top: var(--tab-bar-height)
-                left: 0
-                right: 0
-                bottom: 0
         .status
             position: absolute
             bottom: 0
@@ -366,7 +106,7 @@
 
         &.left-panel-visible
             .main-container .editor-container .editor
-                border-left: 1px solid var(--tab-bar-border-bottom-color)        
+                border-left: 1px solid var(--tab-bar-border-bottom-color)
         &.tab-bar-visible
             .main-container .editor-container .editor
                 height: calc(100% - var(--tab-bar-height))
