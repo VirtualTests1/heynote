@@ -15,9 +15,17 @@ const cmdShift = (key, command, shiftCommand) => {
     ]
 }
 
-const isMac = window.heynote.platform.isMac
-const isLinux = window.heynote.platform.isLinux
-const isWindows = window.heynote.platform.isWindows
+function isMac() {
+    return window.heynote && window.heynote.platform && window.heynote.platform.isMac
+}
+
+function isLinux() {
+    return window.heynote && window.heynote.platform && window.heynote.platform.isLinux
+}
+
+function isWindows() {
+    return window.heynote && window.heynote.platform && window.heynote.platform.isWindows
+}
 
 export const DEFAULT_KEYMAP = [
     cmd("Enter", "insertNewlineAndIndent"),
@@ -54,14 +62,6 @@ export const DEFAULT_KEYMAP = [
     cmd("Escape", "simplifySelection"),
     cmd("Ctrl-Backspace", "deleteGroupBackward"),
     cmd("Ctrl-Delete", "deleteGroupForward"),
-    ...(isMac ? [
-        cmd("Alt-Backspace", "deleteGroupBackward"),
-        cmd("Alt-Delete", "deleteGroupForward"),
-        cmd("Mod-Backspace", "deleteLineBoundaryBackward"),
-        cmd("Mod-Delete", "deleteLineBoundaryForward"),
-        ...cmdShift("Mod-ArrowLeft", "cursorLineBoundaryBackward", "selectLineBoundaryBackward"),
-        ...cmdShift("Mod-ArrowRight", "cursorLineBoundaryForward", "selectLineBoundaryForward"),
-    ] : []),
     
     cmd("Alt-ArrowUp", "moveLineUp"),
     cmd("Alt-ArrowDown", "moveLineDown"),
@@ -69,10 +69,7 @@ export const DEFAULT_KEYMAP = [
     cmd("Mod-Alt-ArrowDown", "newCursorBelow"),
     cmd("Mod-Alt-ArrowUp", "newCursorAbove"),
     cmd("Mod-Shift-d", "deleteBlock"),
-    cmd(isMac ? "Cmd-Shift-[" : "Ctrl-Shift-[", "foldCode"),
-    cmd(isMac ? "Cmd-Shift-]" : "Ctrl-Shift-]", "unfoldCode"),
 
-    // search keymap
     cmd("Mod-d", "selectNextOccurrence"),
     cmd("Mod-f", "openSearchPanel", "editor search-panel"),
     cmd("F3", "findNext", "editor search-panel"),
@@ -81,21 +78,15 @@ export const DEFAULT_KEYMAP = [
     cmd("Shift-Mod-g", "findPrevious", "editor search-panel"),
     cmd("Escape", "closeSearchPanel", "editor search-panel"),
     cmd("Mod-Shift-l", "selectSelectionMatches"),
-    cmd("Mod-Shift-l", "nothing"), // prevent default Electron behavior when selectSelectionMatches doesn't match anything
-    //cmd("Mod-Alt-g", "gotoLine"),
+    cmd("Mod-Shift-l", "nothing"),
 
     cmd("Mod-c", "copy"),
     cmd("Mod-v", "paste"),
     cmd("Mod-z", "undo"),
     cmd("Mod-Shift-z", "redo"),
-    ...(isWindows || isLinux ? [
-        cmd("Mod-y", "redo"),
-    ] : []),
 
     cmd("Tab", "insertIndentation"),
     cmd("Shift-Tab", "indentLess"),
-    //cmd("Alt-ArrowLeft", "cursorSubwordBackward"),
-    //cmd("Alt-ArrowRight", "cursorSubwordForward"),
 
     cmd("Mod-l", "openLanguageSelector"),
     cmd("Mod-p", "openBufferSelector"),
@@ -109,18 +100,6 @@ export const DEFAULT_KEYMAP = [
     cmd("Mod-/", "toggleComment"),
     cmd("Alt-Shift-a", "toggleBlockComment"),
     
-    // fold blocks
-    ...(isMac ? [
-        cmd("Alt-Cmd-[", "foldBlock"),
-        cmd("Alt-Cmd-]", "unfoldBlock"),
-        cmd("Alt-Cmd-.", "toggleBlockFold")
-    ] : [
-        cmd("Alt-Ctrl-[", "foldBlock"),
-        cmd("Alt-Ctrl-]", "unfoldBlock"),
-        cmd("Alt-Ctrl-.", "toggleBlockFold")
-    ]),
-
-    // tabs
     cmd("Mod-w", "closeCurrentTab"),
     cmd("Mod-Shift-t", "reopenLastClosedTab"),
     cmd("Ctrl-Tab", "nextTab"),
@@ -136,24 +115,7 @@ export const DEFAULT_KEYMAP = [
     cmd("Mod-9", "switchToTab9"),
     cmd("Mod-0", "switchToLastTab"),
 
-    // sidebar
     cmd("Mod-Shift-e", "toggleLeftPanel"),
-
-    // search
-    //cmd("Mod-f", "openSearchPanel"),
-    //cmd("F3", "findNext"),
-    //cmd("Mod-g", "findNext"),
-    //cmd("Shift-F3", "findPrevious"),
-    //cmd("Shift-Mod-g", "findPrevious"),
-    //cmd("Mod-Alt-g", "gotoLine"),
-    //cmd("Mod-d", "selectNextOccurrence"),
-    /*
-    - Mod-f: [`openSearchPanel`](https://codemirror.net/6/docs/ref/#search.openSearchPanel)
-    - F3, Mod-g: [`findNext`](https://codemirror.net/6/docs/ref/#search.findNext)
-    - Shift-F3, Shift-Mod-g: [`findPrevious`](https://codemirror.net/6/docs/ref/#search.findPrevious)
-    - Mod-Alt-g: [`gotoLine`](https://codemirror.net/6/docs/ref/#search.gotoLine)
-    - Mod-d: [`selectNextOccurrence`](https://codemirror.net/6/docs/ref/#search.selectNextOccurrence)
-    */
 ]
 
 export const DEFAULT_NOT_EMACS_KEYMAP = [
@@ -181,7 +143,6 @@ export const EMACS_KEYMAP = [
     ...cmdShift("Ctrl-f", "cursorCharRight", "selectCharRight"),
     ...cmdShift("Ctrl-a", "cursorLineStart", "selectLineStart"),
     ...cmdShift("Ctrl-e", "cursorLineEnd", "selectLineEnd"),
-    // tabs
     cmd("Ctrl-x k", "closeCurrentTab"),
 ]
 
@@ -194,10 +155,8 @@ function keymapFromSpec(specs, editor) {
         }
         return {
             key: key,
-            //preventDefault: true,
             preventDefault: false,
             run: (view) => {
-                //console.log("run()", spec.key, spec.command)
                 const command = HEYNOTE_COMMANDS[spec.command]
                 if (!command) {
                     console.error(`Command not found: ${spec.command} (${spec.key})`)
@@ -211,11 +170,74 @@ function keymapFromSpec(specs, editor) {
 }
 
 
-function getCombinedKeymapSpec(keymapName, userKeymap) {
+function getMacSpecificKeymap() {
     return [
-        ...(userKeymap ? userKeymap : []),
-        ...(keymapName === "emacs" ? [...EMACS_KEYMAP, ...DEFAULT_KEYMAP] : [...DEFAULT_NOT_EMACS_KEYMAP, ...DEFAULT_KEYMAP]),
+        cmd("Alt-Backspace", "deleteGroupBackward"),
+        cmd("Alt-Delete", "deleteGroupForward"),
+        cmd("Mod-Backspace", "deleteLineBoundaryBackward"),
+        cmd("Mod-Delete", "deleteLineBoundaryForward"),
+        ...cmdShift("Mod-ArrowLeft", "cursorLineBoundaryBackward", "selectLineBoundaryBackward"),
+        ...cmdShift("Mod-ArrowRight", "cursorLineBoundaryForward", "selectLineBoundaryForward"),
     ]
+}
+
+function getWindowsLinuxRedoKeymap() {
+    return [
+        cmd("Mod-y", "redo"),
+    ]
+}
+
+function getMacFoldKeymap() {
+    return [
+        cmd("Alt-Cmd-[", "foldBlock"),
+        cmd("Alt-Cmd-]", "unfoldBlock"),
+        cmd("Alt-Cmd-.", "toggleBlockFold")
+    ]
+}
+
+function getNonMacFoldKeymap() {
+    return [
+        cmd("Alt-Ctrl-[", "foldBlock"),
+        cmd("Alt-Ctrl-]", "unfoldBlock"),
+        cmd("Alt-Ctrl-.", "toggleBlockFold")
+    ]
+}
+
+function getFoldCodeKey() {
+    return isMac() ? "Cmd-Shift-[" : "Ctrl-Shift-["
+}
+
+function getUnfoldCodeKey() {
+    return isMac() ? "Cmd-Shift-]" : "Ctrl-Shift-]"
+}
+
+function getCombinedKeymapSpec(keymapName, userKeymap) {
+    const baseKeymap = keymapName === "emacs" 
+        ? [...EMACS_KEYMAP, ...DEFAULT_KEYMAP] 
+        : [...DEFAULT_NOT_EMACS_KEYMAP, ...DEFAULT_KEYMAP]
+    
+    const combined = [
+        ...(userKeymap ? userKeymap : []),
+        ...baseKeymap,
+    ]
+
+    if (isMac()) {
+        combined.push(...getMacSpecificKeymap())
+    }
+    if (isWindows() || isLinux()) {
+        combined.push(...getWindowsLinuxRedoKeymap())
+    }
+
+    combined.push(cmd(getFoldCodeKey(), "foldCode"))
+    combined.push(cmd(getUnfoldCodeKey(), "unfoldCode"))
+
+    if (isMac()) {
+        combined.push(...getMacFoldKeymap())
+    } else {
+        combined.push(...getNonMacFoldKeymap())
+    }
+
+    return combined
 }
 
 export function getKeymapExtensions(editor, keymap, keyBindings) {
@@ -235,13 +257,13 @@ export function getKeyBindingLabel(binding, emacsMetaKey, separator=" ") {
         return part.split("-").map((key) => {
             switch(key) {
                 case "Mod":
-                    return window.heynote.platform.isMac ? "⌘" : "Ctrl"
+                    return (window.heynote && window.heynote.platform && window.heynote.platform.isMac) ? "⌘" : "Ctrl"
                 case "Alt":
-                    return window.heynote.platform.isMac ? "⌥" : "Alt"
+                    return (window.heynote && window.heynote.platform && window.heynote.platform.isMac) ? "⌥" : "Alt"
                 case "EmacsMeta":
                     return emacsMetaKey === "Meta" ? "Meta" : (emacsMetaKey === "Alt" ? "Alt" : emacsMetaKey)
                 case "Meta":
-                    return window.heynote.platform.isMac ? "⌘" : "Meta"
+                    return (window.heynote && window.heynote.platform && window.heynote.platform.isMac) ? "⌘" : "Meta"
                 case "Shift":
                     return "⇧"
                 case "Control":
@@ -261,6 +283,7 @@ function canonicalizeKey(keyString) {
     const strokes = keyString.trim().split(/\s+/)
     return strokes.map(stroke => _canonicalizeSingleStroke(stroke)).join(' ')
 }
+
 function _canonicalizeSingleStroke(strokeString) {
     const parts = strokeString.split('-')
     const key = parts.pop()
@@ -268,7 +291,7 @@ function _canonicalizeSingleStroke(strokeString) {
 
     const normalizedModifiers = modifiers.map(mod => {
         switch (mod) {
-            case 'mod': return isMac ? 'meta' : 'ctrl'
+            case 'mod': return isMac() ? 'meta' : 'ctrl'
             case 'control': case 'ctrl': return 'ctrl'
             case 'shift': return 'shift'
             case 'alt': case 'option': return 'alt'
@@ -294,7 +317,6 @@ function _canonicalizeSingleStroke(strokeString) {
  * Returns the first bound key for a command (in label format, i.e. Mod replaced with ⌘ etc.)
  */
 export function getAllKeyBindingsForCommand(command, keymapName, userKeymap, emacsMetaKey) {
-    //console.log("debug:", "getKeyBindingForCommand", command, keymapName, userKeymap, emacsMetaKey)
     const capturingCommands = new Set([
         "nothing", 
         "toggleAlwaysOnTop", 
