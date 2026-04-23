@@ -40,14 +40,14 @@
 
         data() {
             return {
-                development: window.location.href.indexOf("dev=1") !== -1,
+                development: window.location.href.indexOf("dev=1") !== -1,       
                 showSettings: false,
             }
         },
 
         mounted() {
             this.settingsStore.setUp()
-            
+
             window.heynote.mainProcess.on(OPEN_SETTINGS_EVENT, () => {
                 this.showSettings = true
             })
@@ -60,12 +60,11 @@
                 this.openBufferSelector()
             })
 
-            // Tab context menu events
-            window.heynote.mainProcess.on('tab:close', (event, tabPath) => {
+            window.heynote.mainProcess.on('tab:close', (event, tabPath) => {     
                 this.heynoteStore.closeTab(tabPath)
             })
 
-            window.heynote.mainProcess.on('tab:openNew', (event, directory) => {
+            window.heynote.mainProcess.on('tab:openNew', (event, directory) => { 
                 if (directory !== undefined) {
                     this.openCreateBuffer("new", "", directory)
                 } else {
@@ -104,12 +103,11 @@
         },
 
         watch: {
-            // when a dialog is closed, we want to focus the editor
             showLanguageSelector(value) { this.dialogWatcher(value) },
             showBufferSelector(value) { this.dialogWatcher(value) },
             showCreateBuffer(value) { this.dialogWatcher(value) },
             showEditBuffer(value) { this.dialogWatcher(value) },
-            showMoveToBufferSelector(value) { this.dialogWatcher(value) },
+            showMoveToBufferSelector(value) { this.dialogWatcher(value) },       
             showCommandPalette(value) { this.dialogWatcher(value) },
             showDrawImageModal(value) { this.dialogWatcher(value) },
 
@@ -176,8 +174,6 @@
                 "focusEditor",
             ]),
 
-            // Used as a watcher for the booleans that control the visibility of editor dialogs. 
-            // When a dialog is closed, we want to focus the editor
             dialogWatcher(value) {
                 if (!value) {
                     this.focusEditor()
@@ -185,8 +181,6 @@
             },
 
             focusEditor() {
-                // we need to wait for the next tick for the cases when we set the inert attribute on the editor
-                // in which case issuing a focus() call immediately would not work 
                 this.$nextTick(() => {
                     this.$refs.editor?.focus()
                 })
@@ -223,20 +217,20 @@
             },
 
             onMoveCurrentBlockToOtherEditor(path) {
-                this.editorCacheStore.moveCurrentBlockToOtherEditor(path)
+                this.editorCacheStore.moveCurrentBlockToOtherEditor(path)        
                 this.closeMoveToBufferSelector()
             },
 
             async onSaveDrawImage(imageId, imageDataUrl) {
                 try {
-                    const editor = toRaw(this.heynoteStore.currentEditor)
+                    const editor = toRaw(this.heynoteStore.currentEditor)        
                     if (!editor?.view) {
                         console.error("No active editor available to update image")
                         return
                     }
                     const response = await fetch(imageDataUrl)
                     const blob = await response.blob()
-                    const filename = await window.heynote.buffer.saveImage({
+                    const filename = await window.heynote.buffer.saveImage({     
                         data: new Uint8Array(await blob.arrayBuffer()),
                         mime: blob.type,
                     })
@@ -258,15 +252,15 @@
 </script>
 
 <template>
-    <div 
-        class="container" 
+    <div
+        class="container"
         :class="{'tab-bar-visible':showTabBar, 'left-panel-visible': showLeftPanel}"
-    >   
+    >
         <div class="main-container">
             <LeftPanel v-if="showLeftPanel" />
             <div class="editor-container">
                 <TabBar v-if="showTabBar" />
-                <Editor 
+                <Editor
                     v-if="currentBufferPath"
                     :theme="settingsStore.theme"
                     :development="development"
@@ -277,7 +271,7 @@
                 />
             </div>
         </div>
-        <StatusBar 
+        <StatusBar
             :autoUpdate="settings.autoUpdate"
             :allowBetaVersions="settings.allowBetaVersions"
             @openBufferSelector="openBufferSelector"
@@ -288,28 +282,28 @@
             @toggleAlwaysOnTop="toggleAlwaysOnTop"
             @toggleLeftPanel="toggleLeftPanel"
             @click="() => {$refs.editor.focus()}"
-            class="status" 
+            class="status"
         />
         <div class="overlay">
-            <div 
+            <div
                 v-if="showLanguageSelector || showBufferSelector || showCommandPalette || showMoveToBufferSelector"
                 class="popup"
             >
-                <LanguageSelector 
-                    v-if="showLanguageSelector" 
+                <LanguageSelector
+                    v-if="showLanguageSelector"
                     @selectLanguage="onSelectLanguage"
                     @close="closeDialog"
                 />
-                <BufferSelector 
-                    v-if="showBufferSelector || showCommandPalette" 
+                <BufferSelector
+                    v-if="showBufferSelector || showCommandPalette"
                     :initialFilter="showCommandPalette ? '>' : ''"
                     :commandsEnabled="true"
                     @openBuffer="openBuffer"
                     @openCreateBuffer="(nameSuggestion) => openCreateBuffer('new', nameSuggestion)"
                     @close="closeBufferSelector"
                 />
-                <BufferSelector 
-                    v-if="showMoveToBufferSelector" 
+                <BufferSelector
+                    v-if="showMoveToBufferSelector"
                     headline="Move block to..."
                     :commandsEnabled="false"
                     @openBuffer="onMoveCurrentBlockToOtherEditor"
@@ -317,15 +311,15 @@
                     @close="closeMoveToBufferSelector"
                 />
             </div>
-            <NewBuffer 
+            <NewBuffer
                 v-if="showCreateBuffer"
                 @close="closeDialog"
             />
-            <EditBuffer 
+            <EditBuffer
                 v-if="showEditBuffer"
                 @close="closeDialog"
             />
-            <Settings 
+            <Settings
                 v-if="showSettings"
                 :initialSettings="settingsStore.settings"
                 :themeSetting="settingsStore.themeSetting"
@@ -372,7 +366,7 @@
 
         &.left-panel-visible
             .main-container .editor-container .editor
-                border-left: 1px solid var(--tab-bar-border-bottom-color)
+                border-left: 1px solid var(--tab-bar-border-bottom-color)        
         &.tab-bar-visible
             .main-container .editor-container .editor
                 height: calc(100% - var(--tab-bar-height))
